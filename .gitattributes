@@ -1,0 +1,3 @@
+# Normalise line endings so line-number citations and the golden-output
+# test behave the same on Windows and Linux checkouts.
+* text=auto eol=lf

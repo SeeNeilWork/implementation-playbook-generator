@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -58,6 +60,16 @@ def test_unwritable_output_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture
     blocker.write_text("x", encoding="utf-8")
     assert main(["build", str(SAMPLES), "-o", str(blocker / "p.md")]) == 2
     assert "could not write output" in capsys.readouterr().err
+
+
+def test_python_dash_m_entry_point() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "playbook_gen", "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0 and "0.1.0" in result.stdout
 
 
 def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:

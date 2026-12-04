@@ -10,15 +10,22 @@ from pathlib import Path
 from . import __version__
 from .assemble import build_playbook
 from .extract import extract_all
+from .llm import LLMError
 from .models import Playbook
 from .notes import NotesError, load_notes
 from .render import render_html, render_markdown
 
 
-def generate(folder: Path) -> Playbook:
-    """Offline pipeline: load notes, extract facts with rules, assemble the playbook."""
+def generate(folder: Path, use_llm: bool = False, model: str | None = None) -> Playbook:
+    """Load notes, extract facts (rules by default, LLM if asked) and assemble the playbook."""
     notes = load_notes(folder)
-    return build_playbook(notes, extract_all(notes), source_label=folder.resolve().name)
+    label = folder.resolve().name
+    if not use_llm:
+        return build_playbook(notes, extract_all(notes), source_label=label)
+    from .llm import extract_with_llm
+
+    facts, dropped = extract_with_llm(notes, model=model)
+    return build_playbook(notes, facts, source_label=label, mode="llm", dropped=dropped)
 
 
 def _write(path: Path, text: str) -> None:
@@ -39,13 +46,19 @@ def _parser() -> argparse.ArgumentParser:
         "-o", "--output", type=Path, help="Markdown output file (default: print to stdout)"
     )
     build.add_argument("--html", type=Path, help="also write an HTML version to this file")
+    build.add_argument(
+        "--llm",
+        action="store_true",
+        help="extract with the Anthropic API (needs ANTHROPIC_API_KEY); default is offline rules",
+    )
+    build.add_argument("--model", help="model for --llm (default: claude-sonnet-5-5)")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        playbook = generate(args.notes_dir)
+        playbook = generate(args.notes_dir, use_llm=args.llm, model=args.model)
         markdown = render_markdown(playbook)
         if args.output:
             _write(args.output, markdown)
@@ -53,7 +66,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             sys.stdout.write(markdown)
         if args.html:
             _write(args.html, render_html(markdown))
-    except NotesError as exc:
+    except (NotesError, LLMError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:

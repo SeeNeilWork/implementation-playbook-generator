@@ -74,10 +74,15 @@ class Fact(BaseModel):
 
 
 class Sourced(BaseModel):
-    """A piece of playbook text plus the citations that support it."""
+    """A verbatim excerpt plus the citations that support it.
+
+    ``value`` is an optional normalised value derived from the excerpt (for example an ISO
+    date parsed from "Mon 5/18"), shown next to the excerpt so readers can check it.
+    """
 
     text: str
     citations: list[Citation]
+    value: str | None = None
 
     @property
     def cite(self) -> str:
@@ -125,6 +130,7 @@ class Milestone(BaseModel):
     date: str | None
     text: str
     citation: Citation
+    label: str | None = None  # e.g. "Go-live"; shown before the verbatim excerpt
 
 
 class Risk(BaseModel):
